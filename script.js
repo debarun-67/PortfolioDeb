@@ -107,7 +107,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const world = engine.world;
         
         // Slower falling animation
-        engine.world.gravity.y = 0.5;
+        const isMobile = window.innerWidth < 768;
+        engine.world.gravity.y = isMobile ? 0.3 : 0.5;
 
         // Render transparent canvas to capture mouse
         const render = Render.create({
@@ -160,7 +161,18 @@ document.addEventListener('DOMContentLoaded', () => {
         ];
         const boxes = [];
         const domBoxes = [];
-        const boxSize = 110;
+        
+        // Responsive box size and columns
+        let boxSize = 110;
+        let columns = 4;
+        
+        if (window.innerWidth < 600) {
+            boxSize = 70;
+            columns = 2;
+        } else if (window.innerWidth < 1024) {
+            boxSize = 90;
+            columns = 3;
+        }
 
         const domWrapper = document.createElement('div');
         domWrapper.style.position = 'absolute';
@@ -172,8 +184,28 @@ document.addEventListener('DOMContentLoaded', () => {
         domWrapper.style.pointerEvents = 'none'; // Clicks must pass to canvas
         container.appendChild(domWrapper);
 
-        const columns = 4;
-        const startX = w - (columns * (boxSize + 2)) - (w * 0.05); // Dynamic right padding
+        const startX = isMobile ? 
+                      (w - (columns * (boxSize + 15))) / 2 : // Center on mobile
+                      w - (columns * (boxSize + 4)) - (w * 0.05); // Right align on desktop
+
+        // Create invisible obstacles for buttons on mobile so blocks don't hide them
+        if (isMobile) {
+            const buttons = document.querySelectorAll('.hero-buttons a');
+            buttons.forEach(btn => {
+                const rect = btn.getBoundingClientRect();
+                const containerRect = container.getBoundingClientRect();
+                
+                // Add static barrier for button
+                const obstacle = Bodies.rectangle(
+                    rect.left - containerRect.left + rect.width / 2,
+                    rect.top - containerRect.top + rect.height / 2,
+                    rect.width + 10,
+                    rect.height + 10,
+                    { isStatic: true, render: { visible: false } }
+                );
+                World.add(world, obstacle);
+            });
+        }
 
         technologies.forEach((tech, i) => {
             const row = Math.floor(i / columns);
@@ -183,8 +215,8 @@ document.addEventListener('DOMContentLoaded', () => {
             
             // First 10 blocks fall into perfect structured organization
             if (i < 10) {
-                x = startX + (col * (boxSize + 4)); 
-                y = -150 - (row * (boxSize + 100));
+                x = startX + (col * (boxSize + 6)); 
+                y = -150 - (row * (boxSize + 150));
                 options = {
                     restitution: 0.05, 
                     friction: 0.9,     
@@ -193,8 +225,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 };
             } else {
                 // The last 2 blocks drop from higher up with chaotic, bouncy physics to "jump out" on impact
-                x = startX + (col * (boxSize + 4)) + (Math.random() * 40 - 20); 
-                y = -800 - (row * 150); 
+                x = startX + (col * (boxSize + 6)) + (Math.random() * 40 - 20); 
+                y = -1200 - (row * 200); 
                 options = {
                     restitution: 0.7, // Very bouncy!
                     friction: 0.2,     
@@ -209,6 +241,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const div = document.createElement('div');
             div.className = 'matter-box';
+            div.style.width = `${boxSize}px`;
+            div.style.height = `${boxSize}px`;
             div.innerHTML = `<i class='bx ${tech.icon}'></i><span>${tech.label}</span>`;
             
             domWrapper.appendChild(div);
